@@ -1,13 +1,13 @@
 const crmState = {
   leads: [
-    { name: 'Ayesha Khan', source: 'Inbound Call', stage: 'New', note: 'Needs hosting plan details.' },
-    { name: 'Omar Siddiqui', source: 'Live Chat', stage: 'Contacted', note: 'Asked for CRM demo.' },
-    { name: 'Fatima Ali', source: 'Outbound Call', stage: 'Qualified', note: 'Decision this week.' }
+    { name: 'Ayesha Khan', phone: '+1 555 010 1001', source: 'Inbound Call', stage: 'New', note: 'Needs hosting plan details.' },
+    { name: 'Omar Siddiqui', phone: '+1 555 010 1002', source: 'Live Chat', stage: 'Contacted', note: 'Asked for CRM demo.' },
+    { name: 'Fatima Ali', phone: '+1 555 010 1003', source: 'Outbound Call', stage: 'Qualified', note: 'Decision this week.' }
   ],
   callLog: [],
   chatLog: [
     { role: 'agent', text: 'Welcome to Khan Info Tech. How can we help today?' },
-    { role: 'customer', text: 'I need support with my account setup.' },
+    { role: 'customer', phone: '+1 555 010 1002', text: 'I need support with my account setup.' },
     { role: 'agent', text: 'I can help. I am checking your CRM profile now.' }
   ]
 };
@@ -25,6 +25,16 @@ const phoneInput = document.querySelector('#phone-number');
 const telLink = document.querySelector('#tel-link');
 const callStatus = document.querySelector('#call-status');
 
+function escapeHtml(value) {
+  return String(value).replace(/[&<>'"]/g, char => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '\'': '&#39;',
+    '"': '&quot;'
+  }[char]));
+}
+
 function setProcessStatus(message) {
   processStatus.textContent = message;
 }
@@ -32,10 +42,11 @@ function setProcessStatus(message) {
 function renderLeads() {
   leadsTable.innerHTML = crmState.leads.map((lead, index) => `
     <tr>
-      <td>${lead.name}</td>
-      <td>${lead.source}</td>
-      <td><span class="stage-pill">${lead.stage}</span></td>
-      <td>${lead.note}</td>
+      <td>${escapeHtml(lead.name)}</td>
+      <td><a href="tel:${escapeHtml(lead.phone.replace(/\s+/g, ''))}">${escapeHtml(lead.phone)}</a></td>
+      <td>${escapeHtml(lead.source)}</td>
+      <td><span class="stage-pill">${escapeHtml(lead.stage)}</span></td>
+      <td>${escapeHtml(lead.note)}</td>
       <td><button class="small-action" data-promote="${index}">Next stage</button></td>
     </tr>
   `).join('');
@@ -44,7 +55,7 @@ function renderLeads() {
 
 function renderCalls() {
   callLogList.innerHTML = crmState.callLog.length
-    ? crmState.callLog.map(call => `<li><b>${call.type}</b><span>${call.customer}</span><small>${call.outcome}</small></li>`).join('')
+    ? crmState.callLog.map(call => `<li><b>${escapeHtml(call.type)}</b><span>${escapeHtml(call.customer)}</span><small>${escapeHtml(call.outcome)}</small></li>`).join('')
     : '<li><span>No calls logged yet.</span><small>Use the call buttons to create activity.</small></li>';
 
   inboundCount.textContent = 248 + crmState.callLog.filter(call => call.type === 'Inbound').length;
@@ -53,16 +64,16 @@ function renderCalls() {
 
 function renderChat() {
   chatWindow.innerHTML = crmState.chatLog.map(message => (
-    `<div class="message ${message.role}">${message.text}</div>`
+    `<div class="message ${escapeHtml(message.role)}">${message.phone ? `<small>${escapeHtml(message.phone)}</small>` : ''}${escapeHtml(message.text)}</div>`
   )).join('');
   chatWindow.scrollTop = chatWindow.scrollHeight;
   chatCount.textContent = 89 + crmState.chatLog.filter(message => message.role === 'customer').length;
 }
 
-function addLead({ name, source, note }) {
-  crmState.leads.unshift({ name, source, stage: 'New', note });
+function addLead({ name, phone, source, note }) {
+  crmState.leads.unshift({ name, phone, source, stage: 'New', note });
   renderLeads();
-  setProcessStatus(`Lead created for ${name} from ${source}.`);
+  setProcessStatus(`Lead created for ${name} at ${phone} from ${source}.`);
 }
 
 function logCall(type, phone = '') {
@@ -87,6 +98,7 @@ document.querySelector('#lead-form').addEventListener('submit', event => {
   const form = new FormData(event.currentTarget);
   addLead({
     name: form.get('name').trim(),
+    phone: form.get('phone').trim(),
     source: form.get('source'),
     note: form.get('note').trim() || 'Follow up required.'
   });
@@ -117,12 +129,14 @@ document.querySelector('#end-call').addEventListener('click', () => {
 document.querySelector('#chat-form').addEventListener('submit', event => {
   event.preventDefault();
   const form = new FormData(event.currentTarget);
+  const phone = form.get('phone').trim();
   const text = form.get('message').trim();
-  if (!text) return;
-  crmState.chatLog.push({ role: 'customer', text });
-  crmState.chatLog.push({ role: 'agent', text: 'Thanks. A Khan Info Tech agent has added this to your CRM record.' });
+  if (!text || !phone) return;
+  crmState.chatLog.push({ role: 'customer', phone, text });
+  crmState.chatLog.push({ role: 'agent', text: `Thanks. A Khan Info Tech agent linked this chat to ${phone}.` });
+  addLead({ name: `Chat customer ${phone}`, phone, source: 'Live Chat', note: text });
   renderChat();
-  setProcessStatus('Chat message captured and attached to the customer record.');
+  setProcessStatus(`Live chat captured for customer number ${phone}.`);
   event.currentTarget.reset();
 });
 

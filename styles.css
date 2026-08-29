@@ -149,7 +149,7 @@ footer { display: flex; justify-content: center; gap: .75rem; flex-wrap: wrap; p
 }
 
 .lead-form {
-  grid-template-columns: 1fr 180px 1.2fr auto;
+  grid-template-columns: 1fr 180px 180px 1.2fr auto;
 }
 
 input, select {
@@ -244,4 +244,26 @@ th { color: var(--muted); font-size: .8rem; text-transform: uppercase; letter-sp
   margin: 0;
   color: var(--primary);
   font-weight: 800;
+}
+
+.chat-customer-form {
+  grid-template-columns: 180px 1fr auto;
+  align-items: end;
+}
+
+.message small {
+  display: block;
+  margin-bottom: .25rem;
+  font-weight: 900;
+  opacity: .8;
+}
+
+td a {
+  color: var(--primary);
+  font-weight: 900;
+  text-decoration: none;
+}
+
+@media (max-width: 800px) {
+  .chat-customer-form { grid-template-columns: 1fr; }
 }
