@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Star Catcher HTML Game</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: Arial, Helvetica, sans-serif;
+    }
+
+    body {
+      align-items: center;
+      background: radial-gradient(circle at top, #203864 0%, #08111f 55%, #03070d 100%);
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      min-height: 100vh;
+      margin: 0;
+      padding: 1rem;
+    }
+
+    h1 {
+      margin: 0.5rem 0 0;
+      text-align: center;
+    }
+
+    .game-wrap {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 16px;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.35);
+      padding: 1rem;
+    }
+
+    #gameCanvas {
+      background: linear-gradient(#0c1f3b, #13284c);
+      border: 3px solid #f7d774;
+      border-radius: 12px;
+      display: block;
+      max-width: 90vw;
+    }
+
+    .hud {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 0.75rem;
+      font-size: 1.1rem;
+      font-weight: bold;
+    }
+
+    .controls {
+      max-width: 520px;
+      text-align: center;
+      line-height: 1.5;
+    }
+
+    button {
+      background: #f7d774;
+      border: none;
+      border-radius: 999px;
+      color: #08111f;
+      cursor: pointer;
+      font-size: 1rem;
+      font-weight: 700;
+      padding: 0.75rem 1.5rem;
+    }
+
+    button:hover,
+    button:focus-visible {
+      background: #ffe894;
+    }
+  </style>
+</head>
+<body>
+  <h1>Star Catcher</h1>
+  <section class="game-wrap" aria-label="Star Catcher game">
+    <div class="hud">
+      <span>Score: <span id="score">0</span></span>
+      <span>Lives: <span id="lives">3</span></span>
+    </div>
+    <canvas id="gameCanvas" width="520" height="360"></canvas>
+  </section>
+  <button id="restartButton" type="button">Restart Game</button>
+  <p class="controls">Move the Mario-style character with the left and right arrow keys, A/D keys, or by dragging/touching the game area. Catch stars and avoid letting three fall past you.</p>
+
+  <script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const scoreEl = document.getElementById('score');
+    const livesEl = document.getElementById('lives');
+    const restartButton = document.getElementById('restartButton');
+
+    const player = {
+      width: 72,
+      height: 86,
+      x: canvas.width / 2 - 36,
+      y: canvas.height - 98,
+      speed: 7,
+    };
+
+    const keys = new Set();
+    const stars = [];
+    let score = 0;
+    let lives = 3;
+    let frames = 0;
+    let gameOver = false;
+
+    function resetGame() {
+      player.x = canvas.width / 2 - player.width / 2;
+      stars.length = 0;
+      score = 0;
+      lives = 3;
+      frames = 0;
+      gameOver = false;
+      updateHud();
+    }
+
+    function updateHud() {
+      scoreEl.textContent = score;
+      livesEl.textContent = lives;
+    }
+
+    function createStar() {
+      const radius = 10 + Math.random() * 8;
+      stars.push({
+        x: radius + Math.random() * (canvas.width - radius * 2),
+        y: -radius,
+        radius,
+        speed: 2 + Math.random() * 2.2 + score * 0.025,
+      });
+    }
+
+    function drawStar(star) {
+      ctx.save();
+      ctx.translate(star.x, star.y);
+      ctx.fillStyle = '#ffd95a';
+      ctx.beginPath();
+
+      for (let i = 0; i < 10; i += 1) {
+        const angle = (Math.PI / 5) * i - Math.PI / 2;
+        const length = i % 2 === 0 ? star.radius : star.radius * 0.45;
+        ctx.lineTo(Math.cos(angle) * length, Math.sin(angle) * length);
+      }
+
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawPlayer() {
+      const x = player.x;
+      const y = player.y;
+
+      // Draw a simple Mario-style character using canvas shapes.
+      ctx.fillStyle = '#2f65d9';
+      ctx.fillRect(x + 18, y + 44, 36, 34);
+      ctx.fillStyle = '#e22b2b';
+      ctx.fillRect(x + 12, y + 34, 48, 20);
+      ctx.fillRect(x + 8, y + 8, 56, 14);
+      ctx.fillRect(x + 16, y, 40, 12);
+
+      ctx.fillStyle = '#f2b27b';
+      ctx.fillRect(x + 18, y + 18, 36, 26);
+      ctx.fillRect(x + 6, y + 48, 14, 18);
+      ctx.fillRect(x + 52, y + 48, 14, 18);
+
+      ctx.fillStyle = '#4a2d1f';
+      ctx.fillRect(x + 18, y + 18, 10, 10);
+      ctx.fillRect(x + 26, y + 34, 20, 6);
+
+      ctx.fillStyle = '#111';
+      ctx.fillRect(x + 42, y + 26, 5, 5);
+
+      ctx.fillStyle = '#ffd95a';
+      ctx.fillRect(x + 24, y + 50, 8, 8);
+      ctx.fillRect(x + 40, y + 50, 8, 8);
+
+      ctx.fillStyle = '#4a2d1f';
+      ctx.fillRect(x + 12, y + 78, 20, 8);
+      ctx.fillRect(x + 40, y + 78, 20, 8);
+    }
+
+    function drawGameOver() {
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.65)';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#fff';
+      ctx.textAlign = 'center';
+      ctx.font = '42px Arial';
+      ctx.fillText('Game Over', canvas.width / 2, canvas.height / 2 - 20);
+      ctx.font = '20px Arial';
+      ctx.fillText(`Final score: ${score}`, canvas.width / 2, canvas.height / 2 + 20);
+      ctx.fillText('Press Restart to play again', canvas.width / 2, canvas.height / 2 + 52);
+    }
+
+    function movePlayer() {
+      if (keys.has('ArrowLeft') || keys.has('a')) {
+        player.x -= player.speed;
+      }
+
+      if (keys.has('ArrowRight') || keys.has('d')) {
+        player.x += player.speed;
+      }
+
+      player.x = Math.max(0, Math.min(canvas.width - player.width, player.x));
+    }
+
+    function updateStars() {
+      for (let i = stars.length - 1; i >= 0; i -= 1) {
+        const star = stars[i];
+        star.y += star.speed;
+
+        const caught = star.y + star.radius >= player.y
+          && star.x >= player.x
+          && star.x <= player.x + player.width;
+
+        if (caught) {
+          stars.splice(i, 1);
+          score += 1;
+          updateHud();
+        } else if (star.y - star.radius > canvas.height) {
+          stars.splice(i, 1);
+          lives -= 1;
+          updateHud();
+
+          if (lives === 0) {
+            gameOver = true;
+          }
+        }
+      }
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      drawPlayer();
+      stars.forEach(drawStar);
+
+      if (gameOver) {
+        drawGameOver();
+      }
+    }
+
+    function gameLoop() {
+      if (!gameOver) {
+        frames += 1;
+        movePlayer();
+
+        if (frames % Math.max(22, 58 - Math.floor(score / 3)) === 0) {
+          createStar();
+        }
+
+        updateStars();
+      }
+
+      draw();
+      requestAnimationFrame(gameLoop);
+    }
+
+    function pointerMove(event) {
+      const rect = canvas.getBoundingClientRect();
+      const clientX = event.touches ? event.touches[0].clientX : event.clientX;
+      const scale = canvas.width / rect.width;
+      player.x = (clientX - rect.left) * scale - player.width / 2;
+      player.x = Math.max(0, Math.min(canvas.width - player.width, player.x));
+    }
+
+    document.addEventListener('keydown', (event) => keys.add(event.key));
+    document.addEventListener('keyup', (event) => keys.delete(event.key));
+    canvas.addEventListener('mousemove', pointerMove);
+    canvas.addEventListener('touchmove', (event) => {
+      event.preventDefault();
+      pointerMove(event);
+    }, { passive: false });
+    restartButton.addEventListener('click', resetGame);
+
+    resetGame();
+    gameLoop();
+  </script>
+</body>
+</html>
